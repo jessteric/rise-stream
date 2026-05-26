@@ -1,0 +1,36 @@
+services:
+  streaming:
+    build: .
+    ports:
+      - "8090:8080"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - GIN_MODE=release
+      - MAIN_API_URL=http://host.docker.internal:8080/api
+      - DB_HOST=host.docker.internal
+      - DB_PORT=35432
+      - DB_USER=rise
+      - DB_PASSWORD=rise
+      - DB_NAME=rise
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - streaming-net
+
+  rtmp:
+    build:
+      context: .
+      dockerfile: Dockerfile.rtmp
+    ports:
+      - "1935:1935"
+    volumes:
+      - ./data/hls:/var/www/hls
+    depends_on:
+      - streaming
+    networks:
+      - streaming-net
+
+networks:
+  streaming-net:
+    driver: bridge

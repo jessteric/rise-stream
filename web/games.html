@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Игры | Rise of Servers Стриминг</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      background-color: #0b0e14;
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+      color: #eef2ff;
+      padding: 20px;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    h1 { margin-bottom: 24px; border-left: 4px solid #ff6600; padding-left: 16px; }
+    .games-grid { display: flex; flex-wrap: wrap; gap: 20px; }
+    .game-card {
+      background: #1a1f2e;
+      border-radius: 16px;
+      padding: 20px;
+      width: 200px;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.2s, background 0.2s;
+    }
+    .game-card:hover { transform: scale(1.02); background: #252a3e; }
+    .game-icon { font-size: 48px; margin-bottom: 12px; }
+    .game-name { font-size: 18px; font-weight: bold; }
+    .loader { text-align: center; padding: 40px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>🎮 Выберите игру</h1>
+  <div id="gamesList" class="games-grid"><div class="loader">Загрузка игр...</div></div>
+</div>
+
+<script>
+  const API_LARAVEL = 'http://localhost:8080/api/streaming';
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+  async function loadGames() {
+    try {
+      const res = await fetch(`${API_LARAVEL}/games`, {
+        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken },
+        credentials: 'include'
+      });
+      const games = await res.json();
+      const container = document.getElementById('gamesList');
+      if (!games.length) {
+        container.innerHTML = '<div class="loader">Нет игр</div>';
+        return;
+      }
+      container.innerHTML = games.map(g => `
+                <div class="game-card" data-code="${g.code}">
+                    <div class="game-icon">🎮</div>
+                    <div class="game-name">${g.name}</div>
+                </div>
+            `).join('');
+      document.querySelectorAll('.game-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const code = card.getAttribute('data-code');
+          window.location.href = `/game/${code}`;
+        });
+      });
+    } catch(e) {
+      document.getElementById('gamesList').innerHTML = '<div class="loader">Ошибка загрузки игр</div>';
+      console.error(e);
+    }
+  }
+
+  loadGames();
+</script>
+</body>
+</html>

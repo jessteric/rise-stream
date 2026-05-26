@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rise of Servers — Стриминг</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+</head>
+<body>
+<div class="header">
+    <div class="logo">🎮 RiseOfServers</div>
+    <div class="nav">
+        <a href="/games" data-link>Каталог игр</a>
+        <a href="/profile" data-link>Профиль стримера</a>
+    </div>
+</div>
+<div class="container" id="app">
+    <div class="loader">Загрузка...</div>
+</div>
+<div class="footer">
+    © 2026 Rise of Servers. Все права защищены.
+</div>
+
+<script>
+    const routes = {
+        '/games': renderGamesCatalog,
+        '/game/:code': renderGamePage,
+        '/stream/:game/:id': renderStreamPage,
+        '/profile': renderProfile
+    };
+
+    function parseRoute(path) {
+        if (path === '/') return { route: '/games', params: {} };
+        if (path === '/games') return { route: '/games', params: {} };
+        if (path === '/profile') return { route: '/profile', params: {} };
+        const gameMatch = path.match(/^\/game\/([^\/]+)$/);
+        if (gameMatch) return { route: '/game/:code', params: { code: gameMatch[1] } };
+        const streamMatch = path.match(/^\/stream\/([^\/]+)\/([^\/]+)$/);
+        if (streamMatch) return { route: '/stream/:game/:id', params: { game: streamMatch[1], id: streamMatch[2] } };
+        return null;
+    }
+
+    async function router() {
+        let path = window.location.pathname;
+        if (path === '/') path = '/games';
+        const parsed = parseRoute(path);
+        if (!parsed) {
+            document.getElementById('app').innerHTML = '<div class="card">Страница не найдена</div>';
+            return;
+        }
+        const handler = routes[parsed.route];
+        if (handler) {
+            await handler(parsed.params);
+        } else {
+            document.getElementById('app').innerHTML = '<div class="card">Страница не найдена</div>';
+        }
+    }
+
+    document.addEventListener('click', (e) => {
+        if (e.target.matches('[data-link]')) {
+            e.preventDefault();
+            const href = e.target.getAttribute('href');
+            if (href && href !== window.location.pathname) {
+                window.history.pushState({}, '', href);
+                router();
+            }
+        }
+    });
+
+    window.addEventListener('popstate', router);
+    window.addEventListener('load', router);
+
+    const API_LARAVEL = 'http://localhost:8080/api/streaming';
+    const API_GO = 'http://localhost:8090/api/streams';
+    const WS_GO = 'ws://localhost:8090/api/chat/ws';
+
+    async function fetchGames() {
+        const res = await fetch(`${API_LARAVEL}/games`, { credentials: 'include' });
+        return await res.json();
+    }
+
+    async function fetchStreams(gameCode = null) {
+        let url = API_GO;
+        if (gameCode) url += `?game_code=${encodeURIComponent(gameCode)}`;
+        const res = await fetch(url);
+        return await res.json();
+    }
+
+    async function renderGamesCatalog() {
+        const app = document.getElementById('app');
+        app.innerHTML = '<div class="loader">Загрузка игр...</div>';
+        try {
+            const games = await fetchGames();
+            if (!games.length) {
+                app.innerHTML = '<div class="card">Нет доступных игр</div>';
+                return;
+            }
+            app.innerHTML = `
+                <h1>📺 Каталог игр</h1>
+                <div class="games-grid" id="games-grid"></div>
+            `;
+            const grid = document.getElementById('games-grid');
+            grid.innerHTML = games.map(g => `
+                <div class="game-card" data-code="${g.code}">
+                    <div class="game-name">${g.name}</div>
+                    <div style="font-size:12px; color:#88aa88;">${g.code}</div>
+                </div>
+            `).join('');
+            document.querySelectorAll('.game-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    window.history.pushState({}, '', `/game/${card.dataset.code}`);
+                    router();
+                });
+            });
+        } catch(e) {
+            app.innerHTML = '<div class="card">Ошибка загрузки игр</div>';
+        }
+    }
+
+    async function renderGamePage(params) {
+        const gameCode = params.code;
+        const app = document.getElementById('app');
+        app.innerHTML = `<div class="loader">Загрузка стримов для ${gameCode}...</div>`;
+        try {
+            const streams = await fetchStreams(gameCode);
+            if (!streams.length) {
+                app.innerHTML = `<div class="card"><a href="/games" class="back">← Назад к играм</a><h1>🎬 ${gameCode}</h1><p>Нет активных стримов</p></div>`;
+                return;
+            }
+            app.innerHTML = `
+                <a href="/games" class="back" data-link>← Назад к играм</a>
+                <h1>🎬 ${gameCode}</h1>
+                <div class="streams-grid" id="streams-grid"></div>
+            `;
+            const grid = document.getElementById('streams-grid');
+            grid.innerHTML = streams.map(s => `
+                <div class="stream-card" data-id="${s.id}">
+                    <div class="stream-title">${escapeHtml(s.title)}</div>
+                    <div class="streamer-name">${escapeHtml(s.userName)}</div>
+                    <div>👁️ ${s.viewerCount} зрителей</div>
+                </div>
+            `).join('');
+            document.querySelectorAll('.stream-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    const id = card.dataset.id;
+                    window.history.pushState({}, '', `/stream/${gameCode}/${id}`);
+                    router();
+                });
+            });
+        } catch(e) {
+            app.innerHTML = '<div class="card">Ошибка загрузки стримов</div>';
+        }
+    }
+
+    async function renderStreamPage(params) {
+        const gameCode = params.game;
+        const streamId = params.id;
+        const app = document.getElementById('app');
+        app.innerHTML = `
+            <a href="/game/${gameCode}" class="back" data-link>← Назад к игре</a>
+            <div class="stream-layout" style="display:flex; gap:24px; flex-wrap:wrap;">
+                <div style="flex:2; min-width:300px;">
+                    <div class="video-wrapper"><video id="video" controls autoplay muted></video></div>
+                    <div id="streamInfo" class="card" style="margin-top:16px;">Загрузка информации...</div>
+                </div>
+                <div style="flex:1; min-width:280px;">
+                    <div class="chat-container">
+                        <div class="chat-messages" id="messages"></div>
+                        <div>
+                            <div class="chat-controls">
+                                <input type="text" id="tokenInput" placeholder="Токен (для сообщений)" value="test">
+                                <button id="connectChatBtn" class="btn-secondary">Подключить чат</button>
+                            </div>
+                            <div class="chat-controls">
+                                <input type="text" id="chatInput" placeholder="Ваше сообщение..." disabled>
+                                <button id="sendBtn" class="btn" disabled>Отправить</button>
+                            </div>
+                            <div style="padding:8px 12px; font-size:12px; color:#7a8499;">💡 Для отправки сообщений введите любой токен</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        try {
+            const streams = await fetchStreams(gameCode);
+            const stream = streams.find(s => s.id === streamId);
+            if (stream) {
+                const infoDiv = document.getElementById('streamInfo');
+                infoDiv.innerHTML = `<strong>${escapeHtml(stream.title)}</strong><br>Стример: ${escapeHtml(stream.userName)}<br>👁️ ${stream.viewerCount} зрителей`;
+            }
+        } catch(e) {}
+
+        let hls = null;
+        let retryTimeout = null;
+        const video = document.getElementById('video');
+        function playStream() {
+            if (retryTimeout) clearTimeout(retryTimeout);
+            if (hls) hls.destroy();
+            video.pause();
+            video.removeAttribute('src');
+            video.load();
+            const hlsUrl = `//localhost:8090/hls/${streamId}.m3u8`;
+            if (Hls.isSupported()) {
+                hls = new Hls({ enableWorker: true });
+                hls.loadSource(hlsUrl);
+                hls.attachMedia(video);
+                hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(e => console.warn(e)));
+                hls.on(Hls.Events.ERROR, (event, data) => {
+                    if (data.fatal && data.type === Hls.ErrorTypes.NETWORK_ERROR && data.details === 'fragLoadError') {
+                        retryTimeout = setTimeout(playStream, 2000);
+                    } else if (data.fatal) {
+                        setTimeout(playStream, 3000);
+                    }
+                });
+            } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = hlsUrl;
+                video.play();
+            }
+        }
+        playStream();
+
+        let ws = null;
+        const messagesDiv = document.getElementById('messages');
+        const tokenInput = document.getElementById('tokenInput');
+        const connectChatBtn = document.getElementById('connectChatBtn');
+        const chatInput = document.getElementById('chatInput');
+        const sendBtn = document.getElementById('sendBtn');
+
+        function connectChat(token) {
+            if (ws) ws.close();
+            const wsUrl = `${WS_GO}?streamId=${encodeURIComponent(streamId)}&token=${encodeURIComponent(token)}`;
+            ws = new WebSocket(wsUrl);
+            ws.onopen = () => { chatInput.disabled = false; sendBtn.disabled = false; };
+            ws.onmessage = (event) => {
+                const msg = JSON.parse(event.data);
+                const msgDiv = document.createElement('div');
+                msgDiv.className = 'chat-message';
+                msgDiv.innerHTML = `<span class="chat-username">${escapeHtml(msg.userName)}</span>: ${escapeHtml(msg.text)} <small>${new Date(msg.sentAt).toLocaleTimeString()}</small>`;
+                messagesDiv.appendChild(msgDiv);
+                messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            };
+            ws.onclose = () => { chatInput.disabled = true; sendBtn.disabled = true; };
+        }
+        connectChatBtn.onclick = () => {
+            const token = tokenInput.value.trim();
+            if (!token) alert('Введите токен');
+            else connectChat(token);
+        };
+        sendBtn.onclick = () => {
+            const text = chatInput.value.trim();
+            if (text && ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ text }));
+                chatInput.value = '';
+            }
+        };
+        chatInput.addEventListener('keypress', e => { if (e.key === 'Enter') sendBtn.click(); });
+    }
+
+    async function renderProfile() {
+        const app = document.getElementById('app');
+        app.innerHTML = `
+            <h1>🎤 Личный кабинет стримера</h1>
+            <div class="card">
+                <h2>Выберите игру</h2>
+                <select id="gameSelect"></select>
+                <input type="text" id="streamTitle" placeholder="Название стрима (опционально)">
+                <button id="generateKeyBtn" class="btn" style="margin-top:10px;">🚀 Сгенерировать ключ</button>
+                <div id="streamKeyDisplay" class="stream-key-box" style="display:none; margin-top:12px;">
+                    <strong>Ваш ключ:</strong> <span id="streamKeyValue"></span>
+                </div>
+                <div id="obsInfo" style="display:none; margin-top:12px;">
+                    <strong>Настройка OBS:</strong><br>
+                    1. Сервер: <code id="rtmpUrl"></code><br>
+                    2. Ключ потока: <code id="obsKey"></code><br>
+                </div>
+                <hr>
+                <h3>🎨 Фон стрима</h3>
+                <input type="file" id="backgroundFile" accept="image/*">
+                <button id="uploadBgBtn" class="btn-secondary">Загрузить фон</button>
+                <div id="bgPreview" style="margin-top:10px;"></div>
+            </div>
+        `;
+
+        const gameSelect = document.getElementById('gameSelect');
+        const games = await fetchGames();
+        gameSelect.innerHTML = '<option value="">-- Выберите игру --</option>';
+        games.forEach(g => {
+            const opt = document.createElement('option');
+            opt.value = g.id;
+            opt.textContent = `${g.name} (${g.code})`;
+            gameSelect.appendChild(opt);
+        });
+
+        const generateBtn = document.getElementById('generateKeyBtn');
+        const streamKeyDisplay = document.getElementById('streamKeyDisplay');
+        const streamKeyValueSpan = document.getElementById('streamKeyValue');
+        const rtmpUrlSpan = document.getElementById('rtmpUrl');
+        const obsKeySpan = document.getElementById('obsKey');
+        const obsInfoDiv = document.getElementById('obsInfo');
+        generateBtn.onclick = async () => {
+            const gameId = gameSelect.value;
+            const title = document.getElementById('streamTitle').value.trim();
+            if (!gameId) { alert('Выберите игру'); return; }
+            try {
+                const res = await fetch(`${API_LARAVEL}/generate-key`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ game_id: gameId, title: title || undefined })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    streamKeyValueSpan.textContent = data.stream_key;
+                    rtmpUrlSpan.textContent = data.rtmp_server;
+                    obsKeySpan.textContent = data.stream_key;
+                    streamKeyDisplay.style.display = 'block';
+                    obsInfoDiv.style.display = 'block';
+                    alert('Ключ сгенерирован!');
+                } else {
+                    alert('Ошибка: ' + (data.error || data.message));
+                }
+            } catch(e) { alert('Ошибка соединения'); }
+        };
+
+        const backgroundFile = document.getElementById('backgroundFile');
+        const uploadBgBtn = document.getElementById('uploadBgBtn');
+        const bgPreview = document.getElementById('bgPreview');
+        uploadBgBtn.onclick = async () => {
+            if (!backgroundFile.files.length) { alert('Выберите файл'); return; }
+            const formData = new FormData();
+            formData.append('background', backgroundFile.files[0]);
+            try {
+                const res = await fetch(`${API_LARAVEL}/upload-background`, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+                    credentials: 'include',
+                    body: formData
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    bgPreview.innerHTML = `<img src="${data.background_url}" style="max-width:200px; border-radius:8px;">`;
+                    alert('Фон загружен');
+                } else {
+                    alert('Ошибка загрузки');
+                }
+            } catch(e) { alert('Ошибка'); }
+        };
+    }
+
+    function escapeHtml(str) {
+        return str.replace(/[&<>]/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[m]));
+    }
+</script>
+</body>
+</html>

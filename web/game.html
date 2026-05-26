@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Стримы | Rise of Servers</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      background-color: #0b0e14;
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+      color: #eef2ff;
+      padding: 20px;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .back { display: inline-block; margin-bottom: 20px; color: #ffaa44; text-decoration: none; }
+    .streams-grid { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 20px; }
+    .stream-card {
+      background: #1a1f2e;
+      border-radius: 16px;
+      padding: 16px;
+      width: 280px;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    .stream-card:hover { transform: scale(1.02); background: #252a3e; }
+    .stream-title { font-weight: bold; font-size: 18px; margin-bottom: 8px; }
+    .streamer-name { color: #ffaa44; margin-bottom: 8px; }
+    .viewers { font-size: 14px; color: #aaa; }
+    .no-streams { text-align: center; padding: 40px; }
+    .loader { text-align: center; padding: 40px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <a href="/games" class="back">← Назад к играм</a>
+  <h1 id="gameTitle">Стримы по игре</h1>
+  <div id="streamsList" class="streams-grid"><div class="loader">Загрузка стримов...</div></div>
+</div>
+
+<script>
+  const GO_API = 'http://localhost:8090/api/streams';
+  const gameCode = window.location.pathname.split('/').pop();
+
+  async function loadStreams() {
+    try {
+      const url = `${GO_API}?game_code=${encodeURIComponent(gameCode)}`;
+      const res = await fetch(url);
+      const streams = await res.json();
+      const container = document.getElementById('streamsList');
+      if (!streams.length) {
+        container.innerHTML = '<div class="no-streams">Нет активных стримов для этой игры</div>';
+        return;
+      }
+      document.getElementById('gameTitle').innerHTML = `🎬 Стримы по игре ${gameCode}`;
+      container.innerHTML = streams.map(s => `
+                <div class="stream-card" data-id="${s.id}">
+                    <div class="stream-title">${escapeHtml(s.title)}</div>
+                    <div class="streamer-name">${escapeHtml(s.userName)}</div>
+                    <div class="viewers">👁️ ${s.viewerCount} зрителей</div>
+                </div>
+            `).join('');
+      document.querySelectorAll('.stream-card').forEach(card => {
+        card.addEventListener('click', () => {
+          const id = card.getAttribute('data-id');
+          window.location.href = `/stream/${gameCode}/${id}`;
+        });
+      });
+    } catch(e) {
+      document.getElementById('streamsList').innerHTML = '<div class="loader">Ошибка загрузки стримов</div>';
+      console.error(e);
+    }
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>]/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[m]));
+  }
+
+  loadStreams();
+  setInterval(loadStreams, 10000);
+</script>
+</body>
+</html>

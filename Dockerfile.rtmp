@@ -1,0 +1,10 @@
+FROM alpine:latest
+
+RUN apk add --no-cache nginx nginx-mod-rtmp
+
+RUN mkdir -p /var/www/hls /run/nginx
+
+# Копируем конфиг
+COPY nginx-rtmp.conf /etc/nginx/nginx.conf
+
+CMD ["nginx", "-g", "daemon off;"]

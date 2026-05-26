@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Стрим | Rise of Servers</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      background-color: #0b0e14;
+      font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+      color: #eef2ff;
+      padding: 20px;
+    }
+    .container { max-width: 1400px; margin: 0 auto; }
+    .back { display: inline-block; margin-bottom: 20px; color: #ffaa44; text-decoration: none; }
+    .stream-layout { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 20px; }
+    .video-container { flex: 2; min-width: 300px; }
+    .chat-container { flex: 1; min-width: 280px; background: #1a1f2e; border-radius: 16px; display: flex; flex-direction: column; height: 600px; }
+    .chat-messages { flex: 1; overflow-y: auto; padding: 12px; }
+    .chat-message { margin-bottom: 10px; }
+    .chat-username { color: #ffaa44; font-weight: bold; }
+    .chat-controls { display: flex; gap: 8px; padding: 12px; border-top: 1px solid #2a2f3e; }
+    .chat-controls input { flex: 1; background: #0f131c; border: 1px solid #2a2f3e; color: white; padding: 8px; border-radius: 8px; }
+    .btn { background: #ff6600; border: none; padding: 8px 16px; border-radius: 30px; color: white; cursor: pointer; }
+    .btn-secondary { background: #2a2f3e; }
+    video { width: 100%; border-radius: 16px; background: black; }
+    .info { margin-top: 20px; }
+    .loader { text-align: center; padding: 40px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <a href="javascript:history.back()" class="back">← Назад</a>
+  <div class="stream-layout">
+    <div class="video-container">
+      <video id="video" controls autoplay muted></video>
+      <div class="info" id="streamInfo">Загрузка информации...</div>
+    </div>
+    <div class="chat-container">
+      <div class="chat-messages" id="messages"></div>
+      <div>
+        <div class="chat-controls">
+          <input type="text" id="tokenInput" placeholder="Токен (для сообщений)" value="test">
+          <button id="connectChatBtn" class="btn btn-secondary">Подключить чат</button>
+        </div>
+        <div class="chat-controls">
+          <input type="text" id="chatInput" placeholder="Ваше сообщение..." disabled>
+          <button id="sendBtn" class="btn" disabled>Отправить</button>
+        </div>
+        <div class="info-text" style="padding: 8px 12px; font-size:12px; color:#7a8499;">💡 Для отправки сообщений введите любой токен (тест: test)</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const pathParts = window.location.pathname.split('/');
+  const gameCode = pathParts[2];
+  const streamId = pathParts[3];
+
+  const GO_HLS_BASE = '//localhost:8090/hls';
+  const GO_API = 'http://localhost:8090/api/streams';
+  const WS_GO = 'ws://localhost:8090/api/chat/ws';
+
+  let ws = null;
+  let hls = null;
+  let retryTimeout = null;
+
+  const video = document.getElementById('video');
+  const messagesDiv = document.getElementById('messages');
+  const tokenInput = document.getElementById('tokenInput');
+  const connectChatBtn = document.getElementById('connectChatBtn');
+  const chatInput = document.getElementById('chatInput');
+  const sendBtn = document.getElementById('sendBtn');
+  const streamInfoDiv = document.getElementById('streamInfo');
+
+  async function loadStreamInfo() {
+    try {
+      const res = await fetch(`${GO_API}?game_code=${gameCode}`);
+      const streams = await res.json();
+      const stream = streams.find(s => s.id === streamId);
+      if (stream) {
+        streamInfoDiv.innerHTML = `<strong>${escapeHtml(stream.title)}</strong> — Стример: ${escapeHtml(stream.userName)}<br>Зрителей: ${stream.viewerCount}`;
+      } else {
+        streamInfoDiv.innerHTML = `Стрим ${streamId} (активен)`;
+      }
+    } catch(e) {
+      streamInfoDiv.innerHTML = `Стрим ${streamId}`;
+    }
+  }
+
+  function playStream() {
+    if (retryTimeout) clearTimeout(retryTimeout);
+    if (hls) {
+      hls.destroy();
+      hls = null;
+    }
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+    const hlsUrl = `${GO_HLS_BASE}/${streamId}.m3u8`;
+    console.log('HLS URL:', hlsUrl);
+    if (Hls.isSupported()) {
+      hls = new Hls({ enableWorker: true, debug: false });
+      hls.loadSource(hlsUrl);
+      hls.attachMedia(video);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(e => console.warn('Play error:', e)));
+      hls.on(Hls.Events.ERROR, (event, data) => {
+        if (data.fatal && data.type === Hls.ErrorTypes.NETWORK_ERROR && data.details === 'fragLoadError') {
+          console.log('404 or network error, retrying in 2s');
+          retryTimeout = setTimeout(playStream, 2000);
+        } else if (data.fatal) {
+          console.log('Fatal error, reload in 3s');
+          setTimeout(playStream, 3000);
+        }
+      });
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = hlsUrl;
+      video.play();
+    }
+  }
+
+  // --- Чат ---
+  function connectChat(token) {
+    if (ws) ws.close();
+    const wsUrl = `${WS_GO}?streamId=${encodeURIComponent(streamId)}&token=${encodeURIComponent(token)}`;
+    ws = new WebSocket(wsUrl);
+    ws.onopen = () => {
+      console.log('Chat connected');
+      chatInput.disabled = false;
+      sendBtn.disabled = false;
+    };
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+      const msgDiv = document.createElement('div');
+      msgDiv.className = 'chat-message';
+      msgDiv.innerHTML = `<span class="chat-username">${escapeHtml(msg.userName)}</span>: ${escapeHtml(msg.text)} <small>${new Date(msg.sentAt).toLocaleTimeString()}</small>`;
+      messagesDiv.appendChild(msgDiv);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    };
+    ws.onclose = () => {
+      chatInput.disabled = true;
+      sendBtn.disabled = true;
+    };
+    ws.onerror = (err) => console.error('WebSocket error', err);
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>]/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[m]));
+  }
+
+  connectChatBtn.onclick = () => {
+    const token = tokenInput.value.trim();
+    if (!token) { alert('Введите токен'); return; }
+    connectChat(token);
+  };
+  sendBtn.onclick = () => {
+    const text = chatInput.value.trim();
+    if (text && ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ text }));
+      chatInput.value = '';
+    }
+  };
+  chatInput.addEventListener('keypress', e => { if (e.key === 'Enter') sendBtn.click(); });
+
+  loadStreamInfo();
+  playStream();
+  setInterval(() => {
+    loadStreamInfo();
+  }, 10000);
+</script>
+</body>
+</html>
