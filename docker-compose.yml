@@ -7,12 +7,12 @@ services:
       - ./data:/app/data
     environment:
       - GIN_MODE=${GIN_MODE:-release}
-      - MAIN_API_URL=${MAIN_API_URL:-http://host.docker.internal:8080/api}
-      - DB_HOST=${DB_HOST:-host.docker.internal}
-      - DB_PORT=${DB_PORT:-35432}
-      - DB_USER=${DB_USER:-rise}
-      - DB_PASSWORD=${DB_PASSWORD:-rise}
-      - DB_NAME=${DB_NAME:-rise}
+      - MAIN_API_URL=${MAIN_API_URL}
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     networks:
