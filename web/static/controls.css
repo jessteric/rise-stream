@@ -1,0 +1,173 @@
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 24px;
+  font-weight: 400;
+  border: none;
+  border-radius: 10px;
+  transition: all .3s ease;
+  cursor: pointer;    
+}
+.button:hover:not(:disabled) {
+  background-color: var(--color-gray-800);
+  border-color: var(--color-gray-600);
+}
+.button:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+.button:disabled span{
+  cursor: not-allowed;
+}
+.button > span,
+.button > label {
+  position: relative;
+  cursor: pointer;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.button--main {
+  position: relative;
+  color: var(--color-white);
+  background: linear-gradient(90deg, var(--color-green-500) 0%,  var(--color-emerald-600) 100%);
+  box-shadow: 0px 10px 15px -3px #00C9504D;
+}
+.button--main::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--color-green-600) 0%, var(--color-emerald-700) 100%);
+  opacity: 0;
+  transition: opacity .3s ease;
+  z-index: 0;
+} 
+.button--main:hover:not(:disabled)::before {
+  opacity: 1;
+}
+.button--main > *  {
+  position: relative;
+  z-index: 1;
+}
+.button--dark {
+  color: #99A1AF;
+  border: 1px solid color-mix(in oklab, var(--color-gray-700) 50%, transparent);
+  background-color: color-mix(in oklab, var(--color-gray-800) 50%, transparent);
+  transition: all .3s ease;
+}
+
+.button:hover:not(.button--disabled){
+  background-color: var(--color-gray-800);
+}
+
+.input__container {
+  display: flex;
+  flex-direction: column;
+}
+
+.input__title {
+  font-size: 14px;
+  color: var(--color-gray-400);
+  font-weight: 400;
+  margin-bottom: 4px;
+}
+.input__file {
+  cursor: pointer;
+  position: relative;
+}
+.input__file::-webkit-file-upload-button {
+  color: #99A1AF;
+  border: 1px solid color-mix(in oklab, var(--color-gray-700) 50%, transparent);
+  background-color: color-mix(in oklab, var(--color-gray-800) 50%, transparent);
+  padding: 10px 24px;
+  border: none;
+  border-radius: 10px;
+  margin-right: 12px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.input__file::-webkit-file-upload-button:hover {
+  background-color: var(--color-gray-800);
+}
+.input__text,
+.input__select {
+  width: 100%;
+  min-height: 40px;
+  height: 40px;
+  padding: 8px 12px;
+  background-color: var(--color-gray-800);
+  border: 1px solid var(--color-gray-700);
+  border-radius: 6px;
+  color: var(--color-white);
+  font-size: 14px;
+  outline: none;
+  transition: all 0.3s ease;
+}
+
+.input__text:hover:not(:disabled),
+.input__select:hover:not(:disabled),
+.input__text:focus:not(:disabled),
+.input__select:focus:not(:disabled) {
+  border-color: var(--color-emerald-600);
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+}
+
+.input__text:focus:not(:focus-visible),
+.input__select:focus:not(:focus-visible) {
+  box-shadow: none;
+}
+
+.input__text:disabled,
+.input__select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: var(--color-gray-900);
+}
+
+.input__text::placeholder {
+  color: var(--color-gray-500);
+}
+
+.input__select {
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239CA3AF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 36px;
+}
+
+.input__text--error,
+.input__select--error {
+  border-color: var(--color-red-400);
+}
+
+.input__text--error:focus,
+.input__select--error:focus {
+  border-color: var(--color-red-400);
+  box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.2);
+}
+
+.input__select option {
+  background-color: var(--color-gray-800);
+  color: var(--color-white);
+  padding: 8px;
+}
+.input__error {
+  font-size: 12px;
+  color: var(--color-red-400);
+  margin-top: 4px;
+  min-height: 16px;
+}
+
+.input__hint {
+  font-size: 12px;
+  color: var(--color-gray-500);
+  margin-top: 4px;
+  min-height: 16px;
+}

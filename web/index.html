@@ -4,23 +4,51 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Rise of Servers — Стриминг</title>
+    <link rel="stylesheet" href="/static/font.css">
+    <link rel="stylesheet" href="/static/controls.css">
     <link rel="stylesheet" href="/static/style.css">
     <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
 </head>
 <body>
-<div class="header">
-    <div class="logo">🎮 RiseOfServers</div>
-    <div class="nav">
-        <a href="/games" data-link>Каталог игр</a>
-        <a href="/profile" data-link>Профиль стримера</a>
+<header class="header">
+    <div class="header__wrapper">
+        <div
+          class="header__logo-container"
+          ref="logoMenuContainer"
+        >
+          <a
+            href="/"
+            class="header__logo"
+          >
+            <img src="/src/images/logo.svg" alt="">
+        </a>
+
+          <div class="header__title-container">
+            <h1 class="header__title">
+              <span class="bg-gradient-to-r from-green-400 via-emerald-400 to-green-500 bg-clip-text text-transparent">
+                RiseOfServers
+              </span>
+            </h1>
+            <p class="header__subtitle">Gaming Server Monitor</p>
+          </div>
+        </div>
+        <div class="nav">
+            <a href="/games" data-link>Каталог игр</a>
+            <a href="/profile" data-link>Профиль стримера</a>
+        </div>
     </div>
-</div>
-<div class="container" id="app">
-    <div class="loader">Загрузка...</div>
-</div>
-<div class="footer">
-    © 2026 Rise of Servers. Все права защищены.
-</div>
+</header>
+<main class="container">
+    <div class="container__wrapper" id="app">
+        <div class="loader">Загрузка...</div>
+    </div>
+    <div class="container__bg"></div>
+</main>
+<footer class="footer">
+    <div class="footer__wrapper">
+        <span class="footer__copywriting">© 2026 Rise of Servers. Все права защищены.</span>
+    </div>
+</footer>
 
 <script>
     const routes = {
@@ -261,25 +289,45 @@
     async function renderProfile() {
         const app = document.getElementById('app');
         app.innerHTML = `
-            <h1>🎤 Личный кабинет стримера</h1>
-            <div class="card">
-                <h2>Выберите игру</h2>
-                <select id="gameSelect"></select>
-                <input type="text" id="streamTitle" placeholder="Название стрима (опционально)">
-                <button id="generateKeyBtn" class="btn" style="margin-top:10px;">🚀 Сгенерировать ключ</button>
-                <div id="streamKeyDisplay" class="stream-key-box" style="display:none; margin-top:12px;">
-                    <strong>Ваш ключ:</strong> <span id="streamKeyValue"></span>
+            <h2 class="page__title">Личный кабинет стримера</h2>
+            <div class="card mt-24 card--settings">
+                <div class="input__container">
+                    <label class="input__title" for="gameSelect">
+                        Выберите игру
+                    </label>
+                    <select id="gameSelect" class="input__select" ></select>
                 </div>
-                <div id="obsInfo" style="display:none; margin-top:12px;">
+                <div class="input__container">
+                    <label class="input__title" for="streamTitle">
+                        Название стрима (опционально)
+                    </label>
+                    <input type="text" class="input__text" id="streamTitle">
+                </div>
+                <div class="input__container">
+                    <label class="input__title" for="streamTitle">
+                        Фон стрима
+                    </label>
+                    <div class="flex-row">
+                        <input type="file" class="input__file" id="backgroundFile" accept="image/*">
+                        <button id="uploadBgBtn" class="button button--dark">Загрузить фон</button>
+                    </div>
+                </div>
+                <div id="bgPreview" class="stream__preview"></div>
+                <button 
+                    id="generateKeyBtn" 
+                    class="button button--main"
+                >
+                    <span>Сгенерировать ключ</span>
+                </button>
+                <div id="streamKeyDisplay" class="stream-key-box">
+                    <strong>Ваш ключ:</strong> 
+                    <span id="streamKeyValue"></span>
+                </div>
+                <div id="obsInfo" class="obs-info">
                     <strong>Настройка OBS:</strong><br>
                     1. Сервер: <code id="rtmpUrl"></code><br>
                     2. Ключ потока: <code id="obsKey"></code><br>
                 </div>
-                <hr>
-                <h3>🎨 Фон стрима</h3>
-                <input type="file" id="backgroundFile" accept="image/*">
-                <button id="uploadBgBtn" class="btn-secondary">Загрузить фон</button>
-                <div id="bgPreview" style="margin-top:10px;"></div>
             </div>
         `;
 
@@ -340,7 +388,7 @@
                 });
                 const data = await res.json();
                 if (res.ok) {
-                    bgPreview.innerHTML = `<img src="${data.background_url}" style="max-width:200px; border-radius:8px;">`;
+                    bgPreview.innerHTML = `<img src="${data.background_url}">`;
                     alert('Фон загружен');
                 } else {
                     alert('Ошибка загрузки');

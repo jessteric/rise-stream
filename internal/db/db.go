@@ -12,11 +12,11 @@ import (
 var DB *sql.DB
 
 func InitDB() {
-	host := getEnv("DB_HOST", "localhost")
+	host := getEnv("DB_HOST", "host.docker.internal")
 	port := getEnv("DB_PORT", "5432")
-	user := getEnv("DB_USER", "postgres")
-	password := getEnv("DB_PASSWORD", "postgres")
-	dbname := getEnv("DB_NAME", "postgres")
+	user := getEnv("DB_USER", "rise")
+	password := getEnv("DB_PASSWORD", "rise")
+	dbname := getEnv("DB_NAME", "rise")
 
 	connStr := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
 		host, port, user, password, dbname)
